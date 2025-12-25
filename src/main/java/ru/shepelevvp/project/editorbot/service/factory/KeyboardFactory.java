@@ -1,4 +1,4 @@
-package ru.shepelevvp.project.editorbot.service.keyboard;
+package ru.shepelevvp.project.editorbot.service.factory;
 
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
@@ -19,9 +19,9 @@ public class KeyboardFactory {
             List<String> data
     ) {
         List<List<InlineKeyboardButton>> keyboard = new ArrayList<>();
+        int index = 0;
         for (Integer rowNumber : configuration) {
             List<InlineKeyboardButton> row = new ArrayList<>();
-            int index = 0;
             for (int i = 0; i < rowNumber; i++) {
                 InlineKeyboardButton button = new InlineKeyboardButton();
                 button.setText(text.get(index));

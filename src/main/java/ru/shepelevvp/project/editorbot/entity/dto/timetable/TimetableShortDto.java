@@ -1,4 +1,4 @@
-package ru.shepelevvp.project.editorbot.entity.dto;
+package ru.shepelevvp.project.editorbot.entity.dto.timetable;
 
 import lombok.Builder;
 import ru.shepelevvp.project.editorbot.entity.timetable.WeekDay;

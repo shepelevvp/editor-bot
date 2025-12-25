@@ -1,11 +1,12 @@
-package ru.shepelevvp.project.editorbot.entity;
+package ru.shepelevvp.project.editorbot.entity.user;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "users")
@@ -20,4 +21,43 @@ public class User {
     @Id
     @Column(name = "id")
     Long chatId;
+
+    @Column(name = "token", unique = true)
+    String token;
+
+    @Enumerated(EnumType.STRING)
+    Role role;
+
+    @Enumerated(EnumType.STRING)
+    Action action;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_details_id")
+    UserDetails userDetails;
+
+    @ManyToMany
+    @JoinTable(
+            joinColumns = @JoinColumn(name = "teacher_id"),
+            inverseJoinColumns = @JoinColumn(name = "student_id"),
+            name = "relationships"
+    )
+    List<User> users;
+
+    @PrePersist
+    private void generateUniqueToken() {
+        if (token == null) {
+            token = UUID.randomUUID().toString();
+        }
+    }
+
+    public void addUser(User user) {
+        if (users == null) {
+            users = new ArrayList<>();
+        }
+        users.add(user);
+    }
+
+    public void refreshTeken() {
+        token = UUID.randomUUID().toString();
+    }
 }

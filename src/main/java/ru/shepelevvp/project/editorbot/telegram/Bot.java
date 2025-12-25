@@ -6,21 +6,24 @@ import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.bots.TelegramWebhookBot;
 import org.telegram.telegrambots.meta.api.methods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import ru.shepelevvp.project.editorbot.service.UpdateDispatcher;
 
 @Component
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class TelegramBot extends TelegramWebhookBot {
+public class Bot extends TelegramWebhookBot {
 
     final TelegramProperties telegramProperties;
+    final UpdateDispatcher updateDispatcher;
 
-    public TelegramBot(TelegramProperties telegramProperties) {
+    public Bot(TelegramProperties telegramProperties, UpdateDispatcher updateDispatcher) {
         super(telegramProperties.getToken());
         this.telegramProperties = telegramProperties;
+        this.updateDispatcher = updateDispatcher;
     }
 
     @Override
     public BotApiMethod<?> onWebhookUpdateReceived(Update update) {
-        return null;
+        return updateDispatcher.dispatch(update,this);
     }
 
     @Override
