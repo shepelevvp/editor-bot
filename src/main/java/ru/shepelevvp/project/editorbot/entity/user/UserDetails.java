@@ -31,7 +31,7 @@ public class UserDetails {
     @Column(name = "last_name")
     String lastName;
 
-    @Column(name = "registrat_at")
+    @Column(name = "registered_at")
     LocalDateTime registratAt;
 
     @Column(name = "now_updating_timetable")

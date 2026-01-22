@@ -1,5 +1,6 @@
 package ru.shepelevvp.project.editorbot.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;

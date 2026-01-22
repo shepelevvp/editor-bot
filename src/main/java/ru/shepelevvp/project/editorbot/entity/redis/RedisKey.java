@@ -12,7 +12,7 @@ public class RedisKey {
     @Override
     public String toString() {
         return messageId != null
-                ? String.format("%d:%s:%d", chatId, component, messageId)
+                ? String.format("%d:%d:%s", chatId, messageId, component)
                 : String.format("%d:%s", chatId, component);
     }
 }

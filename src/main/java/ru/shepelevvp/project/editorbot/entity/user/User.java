@@ -28,9 +28,6 @@ public class User {
     @Enumerated(EnumType.STRING)
     Role role;
 
-    @Enumerated(EnumType.STRING)
-    Action action;
-
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_details_id")
     UserDetails userDetails;
@@ -40,7 +37,7 @@ public class User {
             joinColumns = @JoinColumn(name = "teacher_id"),
             inverseJoinColumns = @JoinColumn(name = "student_id"),
             name = "relationships"
-    )
+            )
     List<User> users;
 
     @PrePersist

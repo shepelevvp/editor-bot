@@ -10,6 +10,7 @@ import org.telegram.telegrambots.meta.api.methods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import ru.shepelevvp.project.editorbot.entity.keyboard.KeyboardType;
 import ru.shepelevvp.project.editorbot.entity.redis.RedisKey;
 import ru.shepelevvp.project.editorbot.entity.timetable.Timetable;
 import ru.shepelevvp.project.editorbot.entity.timetable.WeekDay;
@@ -21,12 +22,11 @@ import ru.shepelevvp.project.editorbot.repository.TimetableRepository;
 import ru.shepelevvp.project.editorbot.repository.UserRepository;
 import ru.shepelevvp.project.editorbot.service.factory.AnswerMethodFactory;
 import ru.shepelevvp.project.editorbot.service.factory.KeyboardFactory;
+import ru.shepelevvp.project.editorbot.service.keyboard.KeyboardCallbackService;
 import ru.shepelevvp.project.editorbot.service.manager.AbstractManager;
 import ru.shepelevvp.project.editorbot.service.redis.RedisService;
 import ru.shepelevvp.project.editorbot.telegram.Bot;
-import tools.jackson.databind.ObjectMapper;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,14 +42,12 @@ public class TimeTableManager extends AbstractManager {
     final KeyboardFactory keyboardFactory;
     final UserRepository userRepository;
     final TimetableRepository timetableRepository;
-    final RedisTemplate<String, Object> redisTemplate;
     final RedisService redisService;
-    final ObjectMapper objectMapper;
-    private final DetailsRepository detailsRepository;
+    final DetailsRepository detailsRepository;
+    final KeyboardCallbackService keyboardService;
 
-    public void saveData(String key, Object value) {
-        redisTemplate.opsForValue().set(key, value);
-    }
+
+
 
     @Override
     public BotApiMethod<?> answerCommand(Message message, Bot bot) {
@@ -70,14 +68,14 @@ public class TimeTableManager extends AbstractManager {
         } catch (TelegramApiException e) {
             log.error(e.getMessage());
         }
-        switch (user.getAction()) {
-            case SENDING_TITLE -> {
-                return setTitle(message, user);
-            }
-            case SENDING_DESCRIPTION -> {
-                return setDescription(message, user);
-            }
-        }
+//        switch (user.getAction()) {
+//            case SENDING_TITLE -> {
+//                return setTitle(message, user);
+//            }
+//            case SENDING_DESCRIPTION -> {
+//                return setDescription(message, user);
+//            }
+//        }
         return null;
     }
 
@@ -86,8 +84,8 @@ public class TimeTableManager extends AbstractManager {
         String callbackData = callbackQuery.getData();
         String[] splitCallbackData = callbackData.split("_");
         if (splitCallbackData.length > 1 && "add".equals(splitCallbackData[1])) {
-            if (splitCallbackData.length == 2 || splitCallbackData.length == 3) {
-                return add(callbackQuery, splitCallbackData);
+            if (splitCallbackData.length == 1) {
+                return add(callbackQuery);
             }
             switch (splitCallbackData[2]) {
                 case WEEKDAY -> {
@@ -141,7 +139,7 @@ public class TimeTableManager extends AbstractManager {
     }
 
     private BotApiMethod<?> setDescription(Message message, User user) {
-        user.setAction(Action.FREE);
+//        user.setAction(Action.FREE);
         userRepository.save(user);
         String id = user.getUserDetails().getTimetableId();
         var timeTable = timetableRepository.findTimetableById(
@@ -153,7 +151,7 @@ public class TimeTableManager extends AbstractManager {
     }
 
     private BotApiMethod<?> setTitle(Message message, User user) {
-        user.setAction(Action.FREE);
+//        user.setAction(Action.FREE);
         userRepository.save(user);
         String id = user.getUserDetails().getTimetableId();
         var timeTable = timetableRepository.findTimetableById(
@@ -167,7 +165,7 @@ public class TimeTableManager extends AbstractManager {
     private BotApiMethod<?> askDescription(CallbackQuery callbackQuery, String[] splitCallbackData) {
         String id = splitCallbackData[3];
         var user = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
-        user.setAction(Action.SENDING_DESCRIPTION);
+//        user.setAction(Action.SENDING_DESCRIPTION);
         var details = user.getUserDetails();
         details.setTimetableId(id);
         detailsRepository.save(details);
@@ -185,11 +183,17 @@ public class TimeTableManager extends AbstractManager {
     }
 
     private BotApiMethod<?> askTitle(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        String id = splitCallbackData[3];
+        RedisKey keyTimetableId = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ID)
+                .build();
+//        String id = splitCallbackData[3];
         var user = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
-        user.setAction(Action.SENDING_TITLE);
+//        user.setAction(Action.SENDING_TITLE);
         var details = user.getUserDetails();
-        details.setTimetableId(id);
+        details.setTimetableId(redisService.getValue(keyTimetableId.toString(), String.class));
+//        details.setTimetableId(id);
         detailsRepository.save(details);
         user.setUserDetails(details);
         userRepository.save(user);
@@ -199,20 +203,13 @@ public class TimeTableManager extends AbstractManager {
                 keyboardFactory.getInlineKeyboard(
                         List.of("Назад"),
                         List.of(1),
-                        List.of(TIMETABLE_BACK + id)
+                        List.of(TIMETABLE_BACK)
                 )
         );
     }
 
     private BotApiMethod<?> finish(CallbackQuery callbackQuery, String[] splitCallbackData, Bot bot)
             throws TelegramApiException {
-
-
-        var timeTable = timetableRepository.findTimetableById(UUID.fromString(
-                splitCallbackData[2]
-        ));
-        timeTable.setInCreation(false);
-        timetableRepository.save(timeTable);
 
         bot.execute(answerMethodFactory.getAnswerCallbackQuery(
                 callbackQuery.getId(),
@@ -224,153 +221,111 @@ public class TimeTableManager extends AbstractManager {
 
 
     private BotApiMethod<?> addWeekDay(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        UUID uuid = UUID.fromString(splitCallbackData[4]);
-//        RedisKey key = RedisKey.builder()
-//                .chatId(callbackQuery.getMessage().getChatId())
-//                .messageId(callbackQuery.getMessage().getMessageId())
-//                .component(TIMETABLE)
-//                .build();
-//        saveData(key.toString(), TimetableAddWeekDayDto.builder()
-//                .weekDay(splitCallbackData[3])
-//                .build()
-//        );
-        var timetable = timetableRepository.findTimetableById(uuid);
-        switch (splitCallbackData[3]) {
-            case "1" -> timetable.setWeekDay(WeekDay.MONDAY);
-            case "2" -> timetable.setWeekDay(WeekDay.TUESDAY);
-            case "3" -> timetable.setWeekDay(WeekDay.WEDNESDAY);
-            case "4" -> timetable.setWeekDay(WeekDay.THURSDAY);
-            case "5" -> timetable.setWeekDay(WeekDay.FRIDAY);
-            case "6" -> timetable.setWeekDay(WeekDay.SATURDAY);
-            case "7" -> timetable.setWeekDay(WeekDay.SUNDAY);
-        }
-        List<String> buttonsData = new ArrayList<>();
-        List<String> text = new ArrayList<>();
-        for (int i = 0; i < 24; i++) {
-            text.add(String.valueOf(i));
-            buttonsData.add(TIMETABLE_ADD_HOUR + i + "_" + splitCallbackData[4]);
-        }
-        text.add("Назад");
-        buttonsData.add(TIMETABLE_ADD + "_" + splitCallbackData[4]);
-        timetableRepository.save(timetable);
+        RedisKey key = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_WEEKDAY)
+                .build();
+        redisService.saveData(key.toString(), splitCallbackData[3]);
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 "Выберите час",
-                keyboardFactory.getInlineKeyboard(
-                        text,
-                        List.of(6, 6, 6, 6, 1),
-                        buttonsData
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_WEEKDAY)
         );
     }
 
     private BotApiMethod<?> addHour(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        String uuid = splitCallbackData[4];
-        Timetable timetable = timetableRepository.findTimetableById(UUID.fromString(uuid));
-        timetable.setHour(Short.valueOf(splitCallbackData[3]));
-//        RedisKey key = RedisKey.builder()
-//                .chatId(callbackQuery.getMessage().getChatId())
-//                .messageId(callbackQuery.getMessage().getMessageId())
-//                .component(TIMETABLE)
-//                .build();
-//        String weekDay = redisService.getDto(key.toString(),
-//                TimetableAddWeekDayDto.class).weekDay();
-
-//        saveData(key.toString(), TimetableAddHourDto.builder()
-//                .weekDay(weekDay)
-//                .hour(Short.valueOf(splitCallbackData[3]))
-//                .build()
-//        );
-        List<String> text = new ArrayList<>();
-        List<String> data = new ArrayList<>();
-        for (int i = 0; i < 12; i++) {
-            text.add(String.valueOf(i*5));
-            data.add(TIMETABLE_ADD_MINUTE + i*5 + "_" + uuid);
-        }
-        text.add("Назад");
-        data.add(TIMETABLE_ADD_WEEKDAY);
-        switch (timetable.getWeekDay()) {
-            case MONDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 1 + "_" + uuid);
-            case TUESDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 2 + "_" + uuid);
-            case WEDNESDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 3 + "_" + uuid);
-            case THURSDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 4 + "_" + uuid);
-            case FRIDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 5 + "_" + uuid);
-            case SATURDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 6 + "_" + uuid);
-            case SUNDAY -> data.add(TIMETABLE_ADD_WEEKDAY + 7 + "_" + uuid);
-        }
-        timetableRepository.save(timetable);
+        RedisKey key = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_HOUR)
+                .build();
+        redisService.saveData(key.toString(), Short.valueOf(splitCallbackData[3]));
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 "Выбирите минуты",
-                keyboardFactory.getInlineKeyboard(
-                        text,
-                        List.of(6,6,1),
-                        data
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_HOUR)
         );
     }
 
     private BotApiMethod<?> addMinute(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        String id = splitCallbackData[4];
-        var timeTable = timetableRepository.findTimetableById(UUID.fromString(id));
-        List<String> text = new ArrayList<>();
-        List<String> data = new ArrayList<>();
-        List<Integer> cfg = new ArrayList<>();
-        timeTable.setMinute(Short.valueOf(splitCallbackData[3]));
-        int index = 0;
-        var me = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
-        for (User user : me.getUsers()) {
-            text.add(user.getUserDetails().getFirstName());
-            data.add(TIMETABLE_ADD_USER + user.getChatId() + "_" + id);
-            if (index == 5) {
-                cfg.add(5);
-                index = 0;
-            } else {
-                index += 1;
-            }
-        }
-        if (index != 0) {
-            cfg.add(index);
-        }
-        cfg.add(1);
-        data.add(TIMETABLE_ADD + "_" + id);
-        text.add("Назад");
-        timetableRepository.save(timeTable);
+        RedisKey key = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_MINUTE)
+                .build();
+        redisService.saveData(key.toString(), Short.valueOf(splitCallbackData[3]));
 
         String messageText = "Выберете ученика";
-        if (cfg.size() == 1) {
+        if (userRepository.findUserByChatId(callbackQuery.getMessage().getChatId()) == null) {
             messageText = "У вас нет ни одного ученика";
         }
-
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 messageText,
-                keyboardFactory.getInlineKeyboard(
-                        text,
-                        cfg,
-                        data
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_MINUTE, callbackQuery)
         );
     }
 
     private BotApiMethod<?> addUser(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        String id = splitCallbackData[4];
-        var timeTable = timetableRepository.findTimetableById(UUID.fromString(id));
-        var user = userRepository.findUserByChatId(Long.valueOf(splitCallbackData[3]));
-        timeTable.addUser(user);
-        timeTable.setTitle(user.getUserDetails().getFirstName());
-        timetableRepository.save(timeTable);
+        var student = userRepository.findUserByChatId(Long.valueOf(splitCallbackData[3]));
+        var teacher = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
+        RedisKey keyWeekDay = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_WEEKDAY)
+                .build();
+        WeekDay weekDay = WeekDay.MONDAY;
+        switch (redisService.getValue(keyWeekDay.toString(), String.class)) {
+            case "2" -> weekDay = WeekDay.TUESDAY;
+            case "3" -> weekDay = WeekDay.WEDNESDAY;
+            case "4" -> weekDay = WeekDay.THURSDAY;
+            case "5" -> weekDay = WeekDay.FRIDAY;
+            case "6" -> weekDay = WeekDay.SATURDAY;
+            case "7" -> weekDay = WeekDay.SUNDAY;
+        }
+        RedisKey keyHour = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_HOUR)
+                .build();
+        RedisKey keyMinute = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_MINUTE)
+                .build();
+        RedisKey keyUser = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_USER)
+                .build();
+        redisService.saveData(keyUser.toString(), splitCallbackData[3]);
+        RedisKey keyTitle = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ADD_TITLE)
+                .build();
+        redisService.saveData(keyTitle.toString(), "Какой-то текст");
+        Timetable timeTable = Timetable.builder()
+                .weekDay(weekDay)
+                .hour(redisService.getValue(keyHour.toString(), Integer.class))
+                .minute(redisService.getValue(keyMinute.toString(), Integer.class))
+                .title(student.getUserDetails().getFirstName() + " " + student.getUserDetails().getLastName())
+                .build();
+//        timeTable.addUser(student);
+//        timeTable.addUser(teacher);
+//        timeTable.setTitle(user.getUserDetails().getFirstName());
+        UUID timetableId = timetableRepository.save(timeTable).getId();
+        RedisKey keyTimetableId = RedisKey.builder()
+                .chatId(callbackQuery.getMessage().getChatId())
+                .messageId(callbackQuery.getMessage().getMessageId())
+                .component(TIMETABLE_ID)
+                .build();
+        redisService.saveData(keyTimetableId.toString(), timetableId.toString());
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 "Успешно! Запись добавлена, теперь вы можете настроить описание и заголовок",
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Изменить заголовок", "Изменить описание",
-                                "Завершить создание"),
-                        List.of(2, 1),
-                        List.of(TIMETABLE_ADD_TITLE + id,
-                                TIMETABLE_ADD_DESCRIPTION + id,
-                                TIMETABLE_FINISH + id)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_USER)
         );
     }
 
@@ -378,33 +333,19 @@ public class TimeTableManager extends AbstractManager {
         return answerMethodFactory.getSendMessage(
                 message.getChatId(),
                 "Вы можете настроить описание и заголовок",
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Изменить заголовок", "Изменить описание",
-                                "Завершить создание"),
-                        List.of(2, 1),
-                        List.of(TIMETABLE_ADD_TITLE + id,
-                                TIMETABLE_ADD_DESCRIPTION + id,
-                                TIMETABLE_FINISH + id)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_USER)
         );
     }
 
     private BotApiMethod<?> back(CallbackQuery callbackQuery, String[] splitCallbackData) {
         String id = splitCallbackData[2];
         var user = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
-        user.setAction(Action.FREE);
+//        user.setAction(Action.FREE);
         userRepository.save(user);
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 "Вы можете настроить описание и заголовок",
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Изменить заголовок", "Изменить описание",
-                                "Завершить создание"),
-                        List.of(2, 1),
-                        List.of(TIMETABLE_ADD_TITLE + id,
-                                TIMETABLE_ADD_DESCRIPTION + id,
-                                TIMETABLE_FINISH + id)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD_USER)
         );
     }
 
@@ -415,48 +356,17 @@ public class TimeTableManager extends AbstractManager {
                 """
                         📆 Выберете день недели
                         """,
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье",
-                                "Назад"),
-                        List.of(7, 1),
-                        List.of(TIMETABLE_1, TIMETABLE_2, TIMETABLE_3, TIMETABLE_4, TIMETABLE_5, TIMETABLE_6, TIMETABLE_7,
-                                TIMETABLE)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_SHOW)
         );
     }
 
-    private BotApiMethod<?> add(CallbackQuery callbackQuery, String[] splitCallbackData) {
-        String id;
-        if (splitCallbackData.length == 2) {
-            var timeTable = new Timetable();
-            timeTable.addUser(userRepository.findUserByChatId(callbackQuery.getMessage().getChatId()));
-            timeTable.setInCreation(true);
-            id = timetableRepository.save(timeTable).getId().toString();
-        } else {
-            id = splitCallbackData[2];
-        }
-        List<String> data = new ArrayList<>();
-        for (int i = 1; i <= 7; i++) {
-            data.add(TIMETABLE_ADD_WEEKDAY + i + "_" + id);
-        }
-        data.add(TIMETABLE);
-        RedisKey key = RedisKey.builder()
-                .chatId(callbackQuery.getMessage().getChatId())
-                .messageId(callbackQuery.getMessage().getMessageId())
-                .component(TIMETABLE)
-                .build();
-        saveData(key.toString(), callbackQuery.getId());
+    private BotApiMethod<?> add(CallbackQuery callbackQuery) {
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 """
                         ✏️ Выберете день, в который хотите добавить занятие:
                         """,
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье",
-                                "Назад"),
-                        List.of(7,1),
-                        data
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_ADD)
         );
     }
 
@@ -466,11 +376,7 @@ public class TimeTableManager extends AbstractManager {
                 """
                         ✂️ Выберете занятие, которое хотите удалить из вашего расписания
                         """,
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Назад"),
-                        List.of(1),
-                        List.of(TIMETABLE)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_REMOVE)
         );
     }
 
@@ -482,11 +388,7 @@ public class TimeTableManager extends AbstractManager {
                     """
                             📆 Здесь вы можете управлять вашим расписание
                             """,
-                    keyboardFactory.getInlineKeyboard(
-                            List.of("Показать мое расписание"),
-                            List.of(1),
-                            List.of(TIMETABLE_SHOW)
-                    )
+                    keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_MAIN_MENU_STUDENT)
             );
         }
         return answerMethodFactory.getSendMessage(
@@ -494,12 +396,7 @@ public class TimeTableManager extends AbstractManager {
                 """
                         📆 Здесь вы можете управлять вашим расписанием
                         """,
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Показать мое расписание",
-                                "Удалить занятие", "Добавить занятие"),
-                        List.of(1,2),
-                        List.of(TIMETABLE_SHOW, TIMETABLE_REMOVE, TIMETABLE_ADD)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_MAIN_MENU_TEACHER)
         );
     }
 
@@ -511,11 +408,7 @@ public class TimeTableManager extends AbstractManager {
                     """
                             📆 Здесь вы можете управлять вашим расписание
                             """,
-                    keyboardFactory.getInlineKeyboard(
-                            List.of("Показать мое расписание"),
-                            List.of(1),
-                            List.of(TIMETABLE_SHOW)
-                    )
+                    keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_MAIN_MENU_STUDENT)
             );
         }
         return answerMethodFactory.getEditMessageText(
@@ -523,17 +416,12 @@ public class TimeTableManager extends AbstractManager {
                 """
                         📆 Здесь вы можете управлять вашим расписанием
                         """,
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Показать мое расписание",
-                                "Удалить занятие", "Добавить занятие"),
-                        List.of(1,2),
-                        List.of(TIMETABLE_SHOW, TIMETABLE_REMOVE, TIMETABLE_ADD)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_MAIN_MENU_TEACHER)
         );
     }
 
     private BotApiMethod<?> showDay(CallbackQuery callbackQuery) {
-        var user = userRepository.findUserByChatId(callbackQuery.getMessage().getChatId());
+        Long chatId = callbackQuery.getMessage().getChatId();
         WeekDay weekDay = WeekDay.MONDAY;
         switch (callbackQuery.getData().split("_")[1]) {
             case "2" -> weekDay = WeekDay.TUESDAY;
@@ -543,7 +431,7 @@ public class TimeTableManager extends AbstractManager {
             case "6" -> weekDay = WeekDay.SATURDAY;
             case "7" -> weekDay = WeekDay.SUNDAY;
         }
-        List<Timetable> timetableList = timetableRepository.findAllByUsersContainingAndWeekDay(user, weekDay);
+        List<Timetable> timetableList = timetableRepository.findAllByUsers_ChatIdAndWeekDayOrderByHourAscMinuteAsc(chatId, weekDay);
         StringBuilder text = new StringBuilder();
         if (timetableList == null || timetableList.isEmpty()) {
             text.append("У вас нет занятий в этот день!");
@@ -556,11 +444,7 @@ public class TimeTableManager extends AbstractManager {
         return answerMethodFactory.getEditMessageText(
                 callbackQuery,
                 text.toString(),
-                keyboardFactory.getInlineKeyboard(
-                        List.of("Назад"),
-                        List.of(1),
-                        List.of(TIMETABLE_SHOW)
-                )
+                keyboardService.getInlineKeyboard(KeyboardType.TIMETABLE_SHOW_DAY)
         );
     }
 }

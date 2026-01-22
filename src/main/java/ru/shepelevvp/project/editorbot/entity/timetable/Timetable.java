@@ -20,7 +20,7 @@ import java.util.UUID;
 public class Timetable {
 
     @Id
-    @Column(name = "id")
+    @Column(name = "id", columnDefinition="uuid")
     @GeneratedValue(strategy = GenerationType.UUID)
     UUID id;
 
@@ -34,10 +34,10 @@ public class Timetable {
     WeekDay weekDay;
 
     @Column(name = "hour")
-    Short hour;
+    Integer hour;
 
     @Column(name = "minute")
-    Short minute;
+    Integer minute;
 
     @Column(name = "in_creation")
     Boolean inCreation;
@@ -50,11 +50,12 @@ public class Timetable {
     )
     List<User> users;
 
-    public void addUser(User user) {
-        if (users == null) {
-            users = new ArrayList<>();
-        }
-        users.add(user);
-    }
+    // todo удалить этот метод, заменен на метод репозитория TimetableRepository
+//    public void addUser(User user) {
+//        if (users == null) {
+//            users = new ArrayList<>();
+//        }
+//        users.add(user);
+//    }
 
 }

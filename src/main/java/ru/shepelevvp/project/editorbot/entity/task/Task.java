@@ -29,5 +29,4 @@ public class Task {
 
     @Column(name = "actual_message_id")
     Integer actualMessageId;
-
 }

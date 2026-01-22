@@ -6,7 +6,7 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
-import ru.shepelevvp.project.editorbot.service.manager.auth.AuthManager;
+//import ru.shepelevvp.project.editorbot.service.manager.auth.AuthManager;
 import ru.shepelevvp.project.editorbot.service.manager.feedback.FeedbackManager;
 import ru.shepelevvp.project.editorbot.service.manager.help.HelpManager;
 import ru.shepelevvp.project.editorbot.service.manager.profile.ProfileManager;
@@ -27,7 +27,7 @@ public class CallbackQueryHandler {
     final FeedbackManager feedbackManager;
     final TimeTableManager timeTableManager;
     final TaskManager taskManager;
-    final AuthManager authManager;
+//    final AuthManager authManager;
     final SearchManager searchManager;
     final ProfileManager profileManager;
     final ProgressControlManager progressControlManager;
@@ -46,9 +46,9 @@ public class CallbackQueryHandler {
             case PROGRESS -> {
                 return progressControlManager.answerCallbackQuery(callbackQuery, bot);
             }
-            case AUTH -> {
-                return authManager.answerCallbackQuery(callbackQuery, bot);
-            }
+//            case AUTH -> {
+//                return authManager.answerCallbackQuery(callbackQuery, bot);
+//            }
             case PROFILE -> {
                 return profileManager.answerCallbackQuery(callbackQuery, bot);
             }

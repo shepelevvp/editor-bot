@@ -5,6 +5,7 @@ public class CallbackData {
     public static final String FEEDBACK = "feedback";
 
     public static final String TIMETABLE = "timetable";
+    public static final String TIMETABLE_ID = "timetable_id";
     public static final String TIMETABLE_1 = "timetable_1";
     public static final String TIMETABLE_2 = "timetable_2";
     public static final String TIMETABLE_3 = "timetable_3";

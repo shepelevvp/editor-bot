@@ -47,11 +47,11 @@ public class SearchManager extends AbstractManager {
             log.error(e.getMessage());
         }
         var user = userRepository.findUserByChatId(message.getChatId());
-        switch (user.getAction()) {
-            case SENDING_TOKEN -> {
-                return checkToken(message, user);
-            }
-        }
+//        switch (user.getAction()) {
+//            case SENDING_TOKEN -> {
+//                return checkToken(message, user);
+//            }
+//        }
         return null;
     }
 
@@ -90,7 +90,7 @@ public class SearchManager extends AbstractManager {
             } else {
                 userTwo.addUser(user);
             }
-            user.setAction(Action.FREE);
+//            user.setAction(Action.FREE);
             userRepository.save(user);
             userRepository.save(userTwo);
             return answerMethodFactory.getSendMessage(
@@ -114,7 +114,7 @@ public class SearchManager extends AbstractManager {
     private BotApiMethod<?> cancel(CallbackQuery callbackQuery, Bot bot) throws TelegramApiException {
         Long chatId = callbackQuery.getMessage().getChatId();
         var user = userRepository.findUserByChatId(chatId);
-        user.setAction(Action.FREE);
+//        user.setAction(Action.FREE);
         userRepository.save(user);
 
         bot.execute(answerMethodFactory.getAnswerCallbackQuery(
@@ -133,7 +133,7 @@ public class SearchManager extends AbstractManager {
     private BotApiMethod<?> askToken(Message message) {
         Long chatId = message.getChatId();
         var user = userRepository.findUserByChatId(chatId);
-        user.setAction(Action.SENDING_TOKEN);
+//        user.setAction(Action.SENDING_TOKEN);
         userRepository.save(user);
         return answerMethodFactory.getSendMessage(
                 chatId,

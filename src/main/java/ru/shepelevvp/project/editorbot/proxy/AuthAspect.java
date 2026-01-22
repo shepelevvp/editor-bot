@@ -10,11 +10,15 @@ import org.aspectj.lang.annotation.Pointcut;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import ru.shepelevvp.project.editorbot.entity.redis.RedisKey;
 import ru.shepelevvp.project.editorbot.entity.user.Action;
 import ru.shepelevvp.project.editorbot.entity.user.Role;
 import ru.shepelevvp.project.editorbot.entity.user.User;
 import ru.shepelevvp.project.editorbot.repository.UserRepository;
-import ru.shepelevvp.project.editorbot.service.manager.auth.AuthManager;
+//import ru.shepelevvp.project.editorbot.service.manager.auth.AuthManager;
+import ru.shepelevvp.project.editorbot.service.CallbackDispatcher;
+import ru.shepelevvp.project.editorbot.service.redis.RedisService;
+import ru.shepelevvp.project.editorbot.service.strategy.auth.Auth_MessageHandler;
 import ru.shepelevvp.project.editorbot.telegram.Bot;
 
 @Aspect
@@ -24,7 +28,10 @@ import ru.shepelevvp.project.editorbot.telegram.Bot;
 @Order(100)
 public class AuthAspect {
     final UserRepository userRepository;
-    final AuthManager authManager;
+    final Auth_MessageHandler auth_MessageHandler;
+    final RedisService redisService;
+    final CallbackDispatcher callbackDispatcher;
+//    final AuthManager authManager;
 
     @Pointcut("execution(* ru.shepelevvp.project.editorbot.service.UpdateDispatcher.dispatch(..))")
     public void dispatchMethodPointcut() {}
@@ -42,11 +49,29 @@ public class AuthAspect {
         } else {
             return joinPoint.proceed();
         }
-
-        if (user.getRole() != Role.UNKNOWN || user.getAction() == Action.AUTH) {
-            return joinPoint.proceed();
+        Action action = Action.FREE;
+        RedisKey key = RedisKey.builder()
+                .chatId(user.getChatId())
+                .component(Action.ACTION_REDIS.toString())
+                .build();
+        if (redisService.getValue(key.toString(), Action.class) != null) {
+            action = redisService.getValue(key.toString(), Action.class);
         }
 
-        return authManager.answerMassage(update.getMessage(), (Bot) joinPoint.getArgs()[1]);
+        if (user.getRole() == Role.UNKNOWN || auth_MessageHandler.canHandle(action)) {
+//            Long chatId = update.getMessage().getChatId();
+//            System.out.println(chatId);
+//            return auth_MessageHandler.handle(update.getMessage(), (Bot) joinPoint.getArgs()[1]);
+            if (update.hasMessage()) {
+                return auth_MessageHandler.handle(update.getMessage(), (Bot) joinPoint.getArgs()[1]);
+            } else {
+                return joinPoint.proceed();
+            }
+        }
+        return joinPoint.proceed();
+//        Long chatId = update.getMessage().getChatId();
+//        System.out.println(chatId);
+//        return auth_MessageHandler.handle(update.getMessage(), (Bot) joinPoint.getArgs()[1]);
+//        return authManager.answerMassage(update.getMessage(), (Bot) joinPoint.getArgs()[1]);
     }
 }

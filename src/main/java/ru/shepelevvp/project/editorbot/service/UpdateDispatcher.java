@@ -22,19 +22,25 @@ public class UpdateDispatcher {
     final MessageHandler messageHandler;
     final CommandHandler commandHandler;
     final CallbackQueryHandler callbackQueryHandler;
+    final CallbackDispatcher callbackDispatcher;
+    final CommandDispatcher commandDispatcher;
+    final MessageDispatcher messageDispatcher;
 
     public BotApiMethod<?> dispatch(Update update, Bot bot) {
         if (update.hasCallbackQuery()) {
-            return callbackQueryHandler.answer(update.getCallbackQuery(), bot);
+            return callbackDispatcher.dispatch(update.getCallbackQuery(), bot);
+//            return callbackQueryHandler.answer(update.getCallbackQuery(), bot);
         }
         if (update.hasMessage()) {
             Message message = update.getMessage();
             if (message.hasText()) {
                 if (message.getText().charAt(0) == '/') {
-                    return commandHandler.answer(message, bot);
+                    return commandDispatcher.dispatch(message, bot);
+//                    return commandHandler.answer(message, bot);
                 }
             }
-            return messageHandler.answer(message, bot);
+            return messageDispatcher.dispatch(message, bot);
+//            return messageHandler.answer(message, bot);
         }
         log.info("Unsupported update {}", update);
         return null;

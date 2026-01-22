@@ -1,7 +1,7 @@
 telegram-bot:
   username: ${TELEGRAM_BOT_USERNAME}
-  token: ${TELEGRAM_BOT_TOKEN}}
-  path: https://good-teams-know.loca.lt
+  token: ${TELEGRAM_BOT_TOKEN}
+  path: https://tangy-geese-trade.loca.lt
 
 spring:
   datasource:
@@ -12,8 +12,14 @@ spring:
   jpa:
     show-sql: true
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
   data:
     redis:
       host: localhost
       port: 6379
+  liquibase:
+    enabled: true
+    change-log: "classpath:/db/changelog/db.changelog-master.xml"
+logging:
+  level:
+    ru.shepelevvp.project.editorbot: debug

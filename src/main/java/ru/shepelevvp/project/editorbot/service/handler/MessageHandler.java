@@ -22,14 +22,14 @@ public class MessageHandler {
 
     public BotApiMethod<?> answer(Message message, Bot bot) {
         var user = userRepository.findUserByChatId(message.getChatId());
-        switch (user.getAction()) {
-            case SENDING_TOKEN -> {
-                return searchManager.answerMassage(message, bot);
-            }
-            case SENDING_DESCRIPTION, SENDING_TITLE -> {
-                return timetableManager.answerMassage(message, bot);
-            }
-        }
+//        switch (user.getAction()) {
+//            case SENDING_TOKEN -> {
+//                return searchManager.answerMassage(message, bot);
+//            }
+//            case SENDING_DESCRIPTION, SENDING_TITLE -> {
+//                return timetableManager.answerMassage(message, bot);
+//            }
+//        }
 
         return null;
     }
