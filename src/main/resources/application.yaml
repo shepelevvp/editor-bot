@@ -1,7 +1,7 @@
 telegram-bot:
   username: ${TELEGRAM_BOT_USERNAME}
   token: ${TELEGRAM_BOT_TOKEN}
-  path: https://tangy-geese-trade.loca.lt
+  path: https://lovely-tables-smoke.loca.lt
 
 spring:
   datasource:

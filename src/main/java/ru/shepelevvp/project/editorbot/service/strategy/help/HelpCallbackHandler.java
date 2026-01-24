@@ -4,11 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
+import ru.shepelevvp.project.editorbot.entity.keyboard.Button;
 import ru.shepelevvp.project.editorbot.service.factory.AnswerMethodFactory;
 import ru.shepelevvp.project.editorbot.service.strategy.CallbackHandler;
 import ru.shepelevvp.project.editorbot.telegram.Bot;
 
-import static ru.shepelevvp.project.editorbot.service.data.CallbackData.HELP;
 
 @Component
 @RequiredArgsConstructor
@@ -18,7 +18,7 @@ import static ru.shepelevvp.project.editorbot.service.data.CallbackData.HELP;
 
         @Override
         public boolean canHandle(String callbackData) {
-            return callbackData.equals(HELP);
+            return callbackData.equals(Button.HELP.toString()) || callbackData.equals(Button.HELP_BACK.toString());
         }
 
         @Override
@@ -26,7 +26,7 @@ import static ru.shepelevvp.project.editorbot.service.data.CallbackData.HELP;
             return answerMethodFactory.getEditMessageText(
                     callbackQuery,
                     """
-                            help
+                            здесь должен быть текст для help
                             """,
                     null
             );

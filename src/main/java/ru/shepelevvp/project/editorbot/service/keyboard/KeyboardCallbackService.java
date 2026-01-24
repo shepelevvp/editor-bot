@@ -6,9 +6,11 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import ru.shepelevvp.project.editorbot.entity.keyboard.Button;
 import ru.shepelevvp.project.editorbot.entity.keyboard.KeyboardType;
 import ru.shepelevvp.project.editorbot.entity.user.User;
 import ru.shepelevvp.project.editorbot.repository.UserRepository;
+import ru.shepelevvp.project.editorbot.service.factory.KeyboardBuilder;
 import ru.shepelevvp.project.editorbot.service.factory.KeyboardFactory;
 
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import static ru.shepelevvp.project.editorbot.service.data.CallbackData.*;
 public class KeyboardCallbackService {
 
     final KeyboardFactory keyboardFactory;
+    final KeyboardBuilder keyboardBuilder;
     final UserRepository userRepository;
 
     public InlineKeyboardMarkup getInlineKeyboard(KeyboardType keyboardType, CallbackQuery callbackQuery) {
@@ -63,11 +66,15 @@ public class KeyboardCallbackService {
     public InlineKeyboardMarkup getInlineKeyboard(KeyboardType keyboardType) {
         switch (keyboardType) {
             case COMMAND_START -> {
-                return keyboardFactory.getInlineKeyboard(
-                            List.of("Помощь", "Обратная связь"),
-                            List.of(2),
-                            List.of(HELP, FEEDBACK)
-                );
+                return keyboardBuilder
+                        .row(Button.HELP, Button.FEEDBACK)
+                        .row(Button.FEEDBACK, Button.HELP)
+                        .row(Button.HELP_BACK)
+                        .build();
+//                return keyboardFactory.getInlineKeyboardForButton(
+//                            List.of(Button.HELP, Button.FEEDBACK),
+//                            List.of(2)
+//                );
             }
 
             case PROFILE_REFRESH_TOKEN -> {

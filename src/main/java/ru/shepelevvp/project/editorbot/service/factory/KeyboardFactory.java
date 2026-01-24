@@ -6,6 +6,7 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMar
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
+import ru.shepelevvp.project.editorbot.entity.keyboard.Button;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,28 @@ public class KeyboardFactory {
         InlineKeyboardMarkup keyboardMarkup = new InlineKeyboardMarkup();
         keyboardMarkup.setKeyboard(keyboard);
         return keyboardMarkup;
+    }
 
+    public InlineKeyboardMarkup getInlineKeyboardForButton(
+            List<Button> button,
+            List<Integer> configuration
+    ) {
+        List<List<InlineKeyboardButton>> keyboard = new ArrayList<>();
+        int index = 0;
+        for (Integer rowNumber : configuration) {
+            List<InlineKeyboardButton> row = new ArrayList<>();
+            for (int i = 0; i < rowNumber; i++) {
+                InlineKeyboardButton b = new InlineKeyboardButton();
+                b.setText(button.get(index).getText());
+                b.setCallbackData(button.get(index).toString());
+                row.add(b);
+                index += 1;
+            }
+            keyboard.add(row);
+        }
+        InlineKeyboardMarkup keyboardMarkup = new InlineKeyboardMarkup();
+        keyboardMarkup.setKeyboard(keyboard);
+        return keyboardMarkup;
     }
 
     public ReplyKeyboardMarkup getReplyKeyboard(
